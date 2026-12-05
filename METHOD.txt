@@ -1,0 +1,18 @@
+How the dates on these photographs were added
+
+Each photograph shows its date and time of capture in the bottom-right corner.
+This date was not typed in by hand. It was read automatically from the
+"DateTimeOriginal" field, which the camera or phone records inside the image
+file (its EXIF metadata) at the moment the photo is taken.
+
+The date was read using ExifTool and drawn onto a copy of each photo using
+ImageMagick, both widely used open-source tools. Nothing else in the images
+was changed apart from correcting their rotation for display. Photos without
+a recorded capture date were left out, not given an estimated date.
+
+The original, unaltered files have been kept. The accompanying manifest.csv
+lists each original filename, its capture date and a SHA-256 checksum, so any
+stamped copy can be matched to its original and the original shown to be
+unchanged. The original files can be provided on request.
+
+Note: the date reflects the clock setting of the device that took the photo.
