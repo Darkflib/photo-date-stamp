@@ -44,6 +44,14 @@ shift $((OPTIND - 1))
 
 command -v exiftool >/dev/null || missing "exiftool" exiftool libimage-exiftool-perl
 MAGICK="$(command -v magick || command -v convert)" || missing "ImageMagick (magick or convert)" imagemagick imagemagick
+
+if command -v sha256sum >/dev/null; then
+  sha256() { sha256sum "$1"; }
+elif command -v shasum >/dev/null; then
+  sha256() { shasum -a 256 "$1"; }
+else
+  missing "sha256sum or shasum" coreutils perl
+fi
 [ -f "$FONT" ] || FONT=""   # fall back to ImageMagick's default font
 
 mkdir -p "$OUTDIR"
@@ -82,7 +90,7 @@ stamp() {
     -annotate +"$pad"+"$pad" " $label " \
     -quality 92 "$out"
 
-  local hash; hash="$(shasum -a 256 "$src" | cut -d' ' -f1)"
+  local hash; hash="$(sha256 "$src" | cut -d' ' -f1)"
   printf '"%s","%s",%s,"%s"\n' "$base" "$taken" "$hash" "$(basename "$out")" >> "$MANIFEST"
   echo "OK    $src  ->  $out  ($taken)"
   ok=$((ok + 1))
