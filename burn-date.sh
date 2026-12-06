@@ -95,7 +95,10 @@ stamp() {
 
   # Size text relative to the image so it's legible on any resolution.
   local w h
-  read -r w h < <("$MAGICK" "$src" -auto-orient -format '%w %h\n' info: | head -1)
+  if ! read -r w h < <("$MAGICK" "$src" -auto-orient -format '%w %h\n' info: | head -1); then
+    echo "SKIP  $src  (ImageMagick could not decode it, see its message above)" >&2
+    skipped=$((skipped + 1)); return
+  fi
   local long=$(( w > h ? w : h ))
   local pt=$(( long * 28 / 1000 )); [ "$pt" -lt 14 ] && pt=14
   local pad=$(( pt / 2 ))
