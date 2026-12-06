@@ -21,7 +21,7 @@ set -euo pipefail
 
 OUTDIR="./stamped"
 SHOW_NAME=1
-FONT="${FONT:-/System/Library/Fonts/Supplemental/Arial Bold.ttf}"
+FONT="${FONT:-}"
 DATE_FMT="${DATE_FMT:-%d/%m/%Y %H:%M}"
 
 die() { echo "burn-date.sh: $*" >&2; exit 1; }
@@ -52,7 +52,24 @@ elif command -v shasum >/dev/null; then
 else
   missing "sha256sum or shasum" coreutils perl
 fi
-[ -f "$FONT" ] || FONT=""   # fall back to ImageMagick's default font
+
+if [ -n "$FONT" ] && [ ! -f "$FONT" ]; then
+  die "FONT is set to '$FONT' but that file does not exist"
+fi
+if [ -z "$FONT" ]; then
+  for FONT in "/System/Library/Fonts/Supplemental/Arial Bold.ttf" \
+              /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf \
+              /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+              /usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf; do
+    if [ -f "$FONT" ]; then break; fi
+  done
+  if [ ! -f "$FONT" ]; then
+    FONT=""
+    echo "burn-date.sh: warning: no TrueType font found, falling back to ImageMagick's default font." >&2
+    echo "  Debian/Ubuntu: sudo apt install fonts-dejavu-core" >&2
+    echo "  or set FONT to the path of any installed .ttf/.ttc file" >&2
+  fi
+fi
 
 mkdir -p "$OUTDIR"
 MANIFEST="$OUTDIR/manifest.csv"
