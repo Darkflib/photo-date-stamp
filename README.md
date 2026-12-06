@@ -13,10 +13,32 @@ never typed in or guessed.
 ## Requirements
 
 - [ExifTool](https://exiftool.org/)
-- [ImageMagick 7](https://imagemagick.org/) (`magick`)
+- [ImageMagick](https://imagemagick.org/) 6 or 7. The script uses `magick`
+  (ImageMagick 7) when it is installed and falls back to `convert`
+  (ImageMagick 6).
+
+macOS:
 
 ```bash
 brew install exiftool imagemagick
+```
+
+Debian/Ubuntu, including under WSL:
+
+```bash
+sudo apt install libimage-exiftool-perl imagemagick
+```
+
+Ubuntu 24.04 LTS ships ImageMagick 6 and Ubuntu 26.04 LTS ships ImageMagick 7.
+Both work without any configuration.
+
+On Linux the stamp uses the first of these fonts that is installed: Liberation
+Sans Bold, DejaVu Sans Bold or Ubuntu Bold. A minimal install (typical for a
+fresh WSL distro) may have none, in which case the script prints a warning and
+falls back to ImageMagick's default font. For a clean stamp:
+
+```bash
+sudo apt install fonts-dejavu-core
 ```
 
 ## Usage
@@ -33,7 +55,7 @@ brew install exiftool imagemagick
 | Environment variable | Default |
 |---|---|
 | `DATE_FMT` | `%d/%m/%Y %H:%M` (strftime format) |
-| `FONT` | `/System/Library/Fonts/Supplemental/Arial Bold.ttf` (falls back to ImageMagick's default if missing) |
+| `FONT` | Path to a `.ttf`/`.ttc` file to use. When unset: Arial Bold on macOS, or on Linux the first installed of Liberation Sans Bold, DejaVu Sans Bold and Ubuntu Bold |
 
 Example:
 
@@ -50,7 +72,9 @@ DATE_FMT='%Y-%m-%d %H:%M' ./burn-date.sh -n photo1.jpg photo2.heic
   text on a dark box, sized to the image's resolution.
 - Rotates phone photos upright (`-auto-orient`). Nothing else is changed.
 - **Never modifies originals.**
-- **Skips photos with no capture date** rather than inventing one.
+- **Skips photos with no capture date** rather than inventing one, and photos
+  ImageMagick cannot decode. Either way it says which photo and why, then
+  carries on with the rest.
 - Appends a row per photo to `manifest.csv`: original filename, capture date,
   SHA-256 of the original and the stamped filename. This lets anyone match a
   stamped copy to its unaltered original.
