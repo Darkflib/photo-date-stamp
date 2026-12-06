@@ -6,8 +6,9 @@
 # listing each original's filename, capture date and SHA-256 hash, so every
 # stamped copy can be traced back to an unaltered original.
 #
-# Requires: exiftool, ImageMagick 7 (`magick`)
-#   brew install exiftool imagemagick
+# Requires: exiftool, ImageMagick 6 (`convert`) or 7 (`magick`)
+#   macOS:          brew install exiftool imagemagick
+#   Debian/Ubuntu:  sudo apt install libimage-exiftool-perl imagemagick
 #
 # Usage:
 #   ./burn-date.sh [-o OUTDIR] [-n] PHOTO_OR_FOLDER...
@@ -20,22 +21,55 @@ set -euo pipefail
 
 OUTDIR="./stamped"
 SHOW_NAME=1
-FONT="${FONT:-/System/Library/Fonts/Supplemental/Arial Bold.ttf}"
+FONT="${FONT:-}"
 DATE_FMT="${DATE_FMT:-%d/%m/%Y %H:%M}"
+
+die() { echo "burn-date.sh: $*" >&2; exit 1; }
+usage() { sed -n '2,/^$/{/^$/d;p;}' "$0"; }
+missing() {
+  die "$1 not found in PATH. Install it with:
+  macOS:         brew install $2
+  Debian/Ubuntu: sudo apt install $3"
+}
 
 while getopts "o:nh" opt; do
   case "$opt" in
     o) OUTDIR="$OPTARG" ;;
     n) SHOW_NAME=0 ;;
-    *) sed -n '2,20p' "$0"; exit 1 ;;
+    *) usage; exit 1 ;;
   esac
 done
 shift $((OPTIND - 1))
-[ $# -gt 0 ] || { sed -n '2,20p' "$0"; exit 1; }
+[ $# -gt 0 ] || { usage; exit 1; }
 
-command -v exiftool >/dev/null || { echo "exiftool not found (brew install exiftool)" >&2; exit 1; }
-command -v magick   >/dev/null || { echo "ImageMagick 7 not found (brew install imagemagick)" >&2; exit 1; }
-[ -f "$FONT" ] || FONT=""   # fall back to ImageMagick's default font
+command -v exiftool >/dev/null || missing "exiftool" exiftool libimage-exiftool-perl
+MAGICK="$(command -v magick || command -v convert)" || missing "ImageMagick (magick or convert)" imagemagick imagemagick
+
+if command -v sha256sum >/dev/null; then
+  sha256() { sha256sum "$1"; }
+elif command -v shasum >/dev/null; then
+  sha256() { shasum -a 256 "$1"; }
+else
+  missing "sha256sum or shasum" coreutils perl
+fi
+
+if [ -n "$FONT" ] && [ ! -f "$FONT" ]; then
+  die "FONT is set to '$FONT' but that file does not exist"
+fi
+if [ -z "$FONT" ]; then
+  for FONT in "/System/Library/Fonts/Supplemental/Arial Bold.ttf" \
+              /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf \
+              /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+              /usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf; do
+    if [ -f "$FONT" ]; then break; fi
+  done
+  if [ ! -f "$FONT" ]; then
+    FONT=""
+    echo "burn-date.sh: warning: no TrueType font found, falling back to ImageMagick's default font." >&2
+    echo "  Debian/Ubuntu: sudo apt install fonts-dejavu-core" >&2
+    echo "  or set FONT to the path of any installed .ttf/.ttc file" >&2
+  fi
+fi
 
 mkdir -p "$OUTDIR"
 MANIFEST="$OUTDIR/manifest.csv"
@@ -61,19 +95,22 @@ stamp() {
 
   # Size text relative to the image so it's legible on any resolution.
   local w h
-  read -r w h < <(magick "$src" -auto-orient -format '%w %h\n' info: | head -1)
+  if ! read -r w h < <("$MAGICK" "$src" -auto-orient -format '%w %h\n' info: | head -1); then
+    echo "SKIP  $src  (ImageMagick could not decode it, see its message above)" >&2
+    skipped=$((skipped + 1)); return
+  fi
   local long=$(( w > h ? w : h ))
   local pt=$(( long * 28 / 1000 )); [ "$pt" -lt 14 ] && pt=14
   local pad=$(( pt / 2 ))
 
   local out="$OUTDIR/${stem}_dated.jpg"
-  magick "$src" -auto-orient \
+  "$MAGICK" "$src" -auto-orient \
     ${FONT:+-font "$FONT"} -pointsize "$pt" \
     -gravity SouthEast -fill white -undercolor '#000000B0' \
     -annotate +"$pad"+"$pad" " $label " \
     -quality 92 "$out"
 
-  local hash; hash="$(shasum -a 256 "$src" | cut -d' ' -f1)"
+  local hash; hash="$(sha256 "$src" | cut -d' ' -f1)"
   printf '"%s","%s",%s,"%s"\n' "$base" "$taken" "$hash" "$(basename "$out")" >> "$MANIFEST"
   echo "OK    $src  ->  $out  ($taken)"
   ok=$((ok + 1))
