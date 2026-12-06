@@ -6,8 +6,9 @@
 # listing each original's filename, capture date and SHA-256 hash, so every
 # stamped copy can be traced back to an unaltered original.
 #
-# Requires: exiftool, ImageMagick 7 (`magick`)
-#   brew install exiftool imagemagick
+# Requires: exiftool, ImageMagick 6 (`convert`) or 7 (`magick`)
+#   macOS:          brew install exiftool imagemagick
+#   Debian/Ubuntu:  sudo apt install libimage-exiftool-perl imagemagick
 #
 # Usage:
 #   ./burn-date.sh [-o OUTDIR] [-n] PHOTO_OR_FOLDER...
@@ -24,6 +25,7 @@ FONT="${FONT:-/System/Library/Fonts/Supplemental/Arial Bold.ttf}"
 DATE_FMT="${DATE_FMT:-%d/%m/%Y %H:%M}"
 
 die() { echo "burn-date.sh: $*" >&2; exit 1; }
+usage() { sed -n '2,/^$/{/^$/d;p;}' "$0"; }
 missing() {
   die "$1 not found in PATH. Install it with:
   macOS:         brew install $2
@@ -34,14 +36,14 @@ while getopts "o:nh" opt; do
   case "$opt" in
     o) OUTDIR="$OPTARG" ;;
     n) SHOW_NAME=0 ;;
-    *) sed -n '2,20p' "$0"; exit 1 ;;
+    *) usage; exit 1 ;;
   esac
 done
 shift $((OPTIND - 1))
-[ $# -gt 0 ] || { sed -n '2,20p' "$0"; exit 1; }
+[ $# -gt 0 ] || { usage; exit 1; }
 
 command -v exiftool >/dev/null || missing "exiftool" exiftool libimage-exiftool-perl
-command -v magick   >/dev/null || missing "ImageMagick 7 (magick)" imagemagick imagemagick
+MAGICK="$(command -v magick || command -v convert)" || missing "ImageMagick (magick or convert)" imagemagick imagemagick
 [ -f "$FONT" ] || FONT=""   # fall back to ImageMagick's default font
 
 mkdir -p "$OUTDIR"
@@ -68,13 +70,13 @@ stamp() {
 
   # Size text relative to the image so it's legible on any resolution.
   local w h
-  read -r w h < <(magick "$src" -auto-orient -format '%w %h\n' info: | head -1)
+  read -r w h < <("$MAGICK" "$src" -auto-orient -format '%w %h\n' info: | head -1)
   local long=$(( w > h ? w : h ))
   local pt=$(( long * 28 / 1000 )); [ "$pt" -lt 14 ] && pt=14
   local pad=$(( pt / 2 ))
 
   local out="$OUTDIR/${stem}_dated.jpg"
-  magick "$src" -auto-orient \
+  "$MAGICK" "$src" -auto-orient \
     ${FONT:+-font "$FONT"} -pointsize "$pt" \
     -gravity SouthEast -fill white -undercolor '#000000B0' \
     -annotate +"$pad"+"$pad" " $label " \
