@@ -23,6 +23,13 @@ SHOW_NAME=1
 FONT="${FONT:-/System/Library/Fonts/Supplemental/Arial Bold.ttf}"
 DATE_FMT="${DATE_FMT:-%d/%m/%Y %H:%M}"
 
+die() { echo "burn-date.sh: $*" >&2; exit 1; }
+missing() {
+  die "$1 not found in PATH. Install it with:
+  macOS:         brew install $2
+  Debian/Ubuntu: sudo apt install $3"
+}
+
 while getopts "o:nh" opt; do
   case "$opt" in
     o) OUTDIR="$OPTARG" ;;
@@ -33,8 +40,8 @@ done
 shift $((OPTIND - 1))
 [ $# -gt 0 ] || { sed -n '2,20p' "$0"; exit 1; }
 
-command -v exiftool >/dev/null || { echo "exiftool not found (brew install exiftool)" >&2; exit 1; }
-command -v magick   >/dev/null || { echo "ImageMagick 7 not found (brew install imagemagick)" >&2; exit 1; }
+command -v exiftool >/dev/null || missing "exiftool" exiftool libimage-exiftool-perl
+command -v magick   >/dev/null || missing "ImageMagick 7 (magick)" imagemagick imagemagick
 [ -f "$FONT" ] || FONT=""   # fall back to ImageMagick's default font
 
 mkdir -p "$OUTDIR"
